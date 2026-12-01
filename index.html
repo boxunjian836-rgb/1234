@@ -1,0 +1,542 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>折扣幸運轉盤</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&display=swap">
+<style>
+/* Layout: booth-style wheel stage on the left, operator panel (records / prizes / settings) on the right; stacks on phones */
+:root{
+  --ground:#13235B; --ground-2:#1C3178; --ink:#F2F5FD; --ink-dim:#A9B6DD;
+  --gold:#F6C343; --coral:#FF5A4E; --rim:#0C1640;
+  --paper:#F3F5FB; --paper-ink:#18204A; --paper-dim:#5B6590; --line:#D5DBEC; --chip:#E4E9F6;
+  --ok:#1F9D6B;
+  --f-display:"Bricolage Grotesque","Noto Sans TC",system-ui,sans-serif;
+  --f-body:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--ground);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.6;
+  background-image:radial-gradient(circle at 30% 20%,var(--ground-2) 0,transparent 55%);min-height:100vh}
+.wrap{max-width:1180px;margin:0 auto;padding-block:28px 48px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:36px;align-items:start}
+@media (max-width:880px){.wrap{grid-template-columns:minmax(0,1fr);gap:28px}}
+
+/* Stage */
+.stage{display:flex;flex-direction:column;align-items:center;gap:18px;min-width:0}
+.eyebrow{font-size:12px;letter-spacing:.18em;color:var(--gold);font-weight:700}
+h1{font-family:var(--f-body);font-weight:900;font-size:clamp(26px,4.2vw,40px);line-height:1.2;margin:0;text-align:center;text-wrap:balance}
+.head{display:flex;flex-direction:column;align-items:center;gap:4px}
+.wheel-box{position:relative;width:min(100%,470px);aspect-ratio:1;max-width:100%}
+#wheel{width:100%;height:100%;display:block;filter:drop-shadow(0 18px 30px rgba(0,0,0,.35))}
+.pointer{position:absolute;left:50%;top:-6px;transform:translateX(-50%);width:44px;height:56px;z-index:2;
+  filter:drop-shadow(0 4px 4px rgba(0,0,0,.35))}
+.pointer.bump{animation:bump .09s ease-out}
+@keyframes bump{50%{transform:translateX(-50%) rotate(-9deg)}}
+.hub{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:22%;aspect-ratio:1;border-radius:50%;
+  border:5px solid var(--gold);background:var(--coral);color:#fff;font-family:var(--f-body);font-weight:900;
+  font-size:clamp(18px,3.4vw,26px);cursor:pointer;box-shadow:0 6px 0 #B5352C,0 10px 18px rgba(0,0,0,.35);z-index:2;
+  transition:transform .12s, box-shadow .12s}
+.hub:hover{transform:translate(-50%,-52%)}
+.hub:active{transform:translate(-50%,-46%);box-shadow:0 2px 0 #B5352C}
+.hub:disabled{background:#7C86A8;box-shadow:0 6px 0 #545D7E;cursor:not-allowed}
+.hub:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.chances{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;color:var(--ink-dim);font-size:14px}
+.tokens{display:flex;gap:6px}
+.tok{width:14px;height:14px;border-radius:50%;background:var(--gold);box-shadow:inset 0 -2px 0 rgba(0,0,0,.2)}
+.tok.used{background:transparent;border:2px solid #4B5A92;box-shadow:none}
+.spin-btn{font-family:var(--f-body);font-weight:900;font-size:18px;letter-spacing:.1em;padding:12px 44px;border-radius:999px;
+  border:0;background:var(--gold);color:var(--paper-ink);cursor:pointer;box-shadow:0 5px 0 #B88B16}
+.spin-btn:active{transform:translateY(3px);box-shadow:0 2px 0 #B88B16}
+.spin-btn:disabled{opacity:.5;cursor:not-allowed}
+.hint{font-size:12px;color:var(--ink-dim)}
+kbd{font-family:var(--f-display);background:var(--ground-2);border:1px solid #33468A;border-radius:4px;padding:0 6px}
+
+/* Panel */
+.panel{background:var(--paper);color:var(--paper-ink);border-radius:18px;min-width:0;overflow:hidden;box-shadow:0 20px 40px rgba(0,0,0,.25)}
+.tabs{display:flex;border-bottom:1px solid var(--line);overflow-x:auto}
+.tab{flex:1;background:none;border:0;padding:14px 12px;font-family:var(--f-body);font-size:15px;font-weight:700;color:var(--paper-dim);cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap}
+.tab[aria-selected="true"]{color:var(--paper-ink);border-bottom-color:var(--coral)}
+.pane{padding:20px;display:flex;flex-direction:column;gap:16px}
+.pane h2{font-size:13px;letter-spacing:.12em;color:var(--paper-dim);margin:0;font-weight:700}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{font-family:var(--f-body);font-size:13px;font-weight:700;padding:7px 14px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--paper-ink);cursor:pointer}
+.btn:hover{border-color:var(--paper-dim)}
+.btn.danger{color:#C0392B}
+.btn.danger.armed{background:#C0392B;color:#fff;border-color:#C0392B}
+.btn.primary{background:var(--paper-ink);color:#fff;border-color:var(--paper-ink)}
+.empty{color:var(--paper-dim);font-size:14px;padding:18px;text-align:center;border:1px dashed var(--line);border-radius:10px}
+
+/* stats */
+.stats{display:flex;flex-direction:column;gap:8px}
+.stat{display:grid;grid-template-columns:5.5em minmax(0,1fr) 3em;gap:10px;align-items:center;font-size:13px}
+.stat .bar{height:10px;border-radius:5px;background:var(--chip);overflow:hidden}
+.stat .bar i{display:block;height:100%;border-radius:5px}
+.stat .n{text-align:right;font-variant-numeric:tabular-nums;font-family:var(--f-display);font-weight:600}
+.summary{display:flex;gap:10px;flex-wrap:wrap}
+.sum{flex:1;min-width:96px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.sum b{display:block;font-family:var(--f-display);font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.2}
+.sum span{font-size:12px;color:var(--paper-dim)}
+
+/* history */
+.hist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;max-height:300px;overflow-y:auto;border:1px solid var(--line);border-radius:10px;background:#fff}
+.hist li{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 12px;border-bottom:1px solid var(--chip);font-size:14px}
+.hist li:last-child{border-bottom:0}
+.dot{width:12px;height:12px;border-radius:50%}
+.hist .code{font-family:var(--f-display);font-weight:600;font-size:13px;letter-spacing:.04em;background:var(--chip);padding:2px 8px;border-radius:6px;cursor:pointer;border:0;color:var(--paper-ink)}
+.hist .meta{font-size:12px;color:var(--paper-dim)}
+
+/* prize editor */
+.prizes{display:flex;flex-direction:column;gap:10px}
+.prize{display:grid;grid-template-columns:38px minmax(0,1.4fr) repeat(2,minmax(0,.8fr)) minmax(0,1.1fr) auto;gap:8px;align-items:end;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px}
+@media (max-width:560px){.prize{grid-template-columns:38px minmax(0,1fr) minmax(0,1fr)}.prize .f-prefix{grid-column:2 / 4}.prize .p-actions{grid-column:1 / -1;justify-content:space-between}}
+.f{display:flex;flex-direction:column;gap:3px;min-width:0}
+.f label{font-size:11px;color:var(--paper-dim);letter-spacing:.04em}
+.f input,.set input,.set select{width:100%;font-family:var(--f-body);font-size:14px;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--paper);color:var(--paper-ink);min-width:0}
+input[type=color]{width:38px;height:34px;padding:2px;border:1px solid var(--line);border-radius:7px;background:#fff;cursor:pointer}
+.p-actions{display:flex;gap:8px;align-items:center}
+.pct{font-family:var(--f-display);font-weight:600;font-size:13px;font-variant-numeric:tabular-nums;color:var(--paper-dim);min-width:4.2em;text-align:right}
+.chk{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--paper-dim);white-space:nowrap}
+.icon-btn{border:0;background:none;color:var(--paper-dim);font-size:18px;cursor:pointer;padding:2px 6px;border-radius:6px;line-height:1}
+.icon-btn:hover{background:var(--chip);color:#C0392B}
+.note{font-size:12px;color:var(--paper-dim);margin:0}
+
+/* settings */
+.set{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+@media (max-width:560px){.set{grid-template-columns:minmax(0,1fr)}}
+.set .f.wide{grid-column:1 / -1}
+
+/* modal */
+.modal{position:fixed;inset:0;background:rgba(8,14,40,.7);display:grid;place-items:center;z-index:20;padding:20px}
+.card{background:var(--paper);color:var(--paper-ink);border-radius:20px;width:min(100%,400px);padding:28px 24px 22px;text-align:center;position:relative;overflow:hidden;animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+@keyframes pop{from{transform:scale(.7);opacity:0}}
+.card .band{position:absolute;inset:0 0 auto;height:8px}
+.card .k{font-size:13px;letter-spacing:.14em;color:var(--paper-dim);font-weight:700}
+.card .prize-name{font-weight:900;font-size:44px;line-height:1.15;margin:6px 0 4px;text-wrap:balance}
+.coupon{margin:16px 0 6px;border:2px dashed var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px;align-items:center}
+.coupon code{font-family:var(--f-display);font-weight:800;font-size:24px;letter-spacing:.08em}
+.coupon small{color:var(--paper-dim);font-size:12px}
+.card .actions{display:flex;gap:10px;justify-content:center;margin-top:16px;flex-wrap:wrap}
+.card .actions .btn{padding:10px 18px;font-size:14px}
+
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--paper-ink);color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;z-index:30;box-shadow:0 8px 20px rgba(0,0,0,.3)}
+#confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:25}
+@media (prefers-reduced-motion:reduce){.card{animation:none}.pointer.bump{animation:none}}
+</style>
+
+<div class="wrap">
+  <section class="stage" aria-label="轉盤">
+    <div class="head">
+      <span class="eyebrow">LUCKY SPIN · 折扣抽獎</span>
+      <h1 id="title">週年慶幸運轉盤</h1>
+    </div>
+    <div class="wheel-box">
+      <svg class="pointer" id="pointer" viewBox="0 0 44 56" aria-hidden="true">
+        <path d="M22 54 L4 14 A18 18 0 1 1 40 14 Z" fill="#F6C343" stroke="#0C1640" stroke-width="3"/>
+        <circle cx="22" cy="18" r="6" fill="#FF5A4E"/>
+      </svg>
+      <canvas id="wheel" role="img" aria-label="折扣轉盤"></canvas>
+      <button class="hub" id="hub" aria-label="開始轉動">轉！</button>
+    </div>
+    <div class="chances" id="chances"></div>
+    <button class="spin-btn" id="spinBtn">開始抽獎</button>
+    <span class="hint">按 <kbd>空白鍵</kbd> 也可以轉動</span>
+  </section>
+
+  <section class="panel" aria-label="管理面板">
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" aria-selected="true" data-tab="records" id="tab-records">中獎紀錄</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="prizes" id="tab-prizes">獎項設定</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="settings" id="tab-settings">遊戲設定</button>
+    </div>
+
+    <div class="pane" data-pane="records">
+      <div class="summary" id="summary"></div>
+      <h2>各獎項中獎次數</h2>
+      <div class="stats" id="stats"></div>
+      <div class="row" style="justify-content:space-between">
+        <h2>最近紀錄</h2>
+        <div class="row">
+          <button class="btn" id="exportBtn">複製 CSV</button>
+          <button class="btn danger" id="clearHist">清除紀錄</button>
+        </div>
+      </div>
+      <ul class="hist" id="hist"></ul>
+    </div>
+
+    <div class="pane" data-pane="prizes" hidden>
+      <p class="note">轉盤上每格大小相同，實際中獎機率依「權重」計算。庫存留空代表不限量，送完的獎項會自動停止抽出。優惠碼前綴留空代表沒有獎品（例如「再接再厲」）。</p>
+      <div class="prizes" id="prizes"></div>
+      <div class="row">
+        <button class="btn primary" id="addPrize">＋ 新增獎項</button>
+        <button class="btn danger" id="resetPrizes">還原預設獎項</button>
+      </div>
+    </div>
+
+    <div class="pane" data-pane="settings" hidden>
+      <div class="set">
+        <div class="f wide"><label for="s-title">活動名稱</label><input id="s-title" maxlength="30"></div>
+        <div class="f"><label for="s-daily">每日可抽次數（0 = 不限）</label><input id="s-daily" type="number" min="0" max="99"></div>
+        <div class="f"><label for="s-days">優惠券有效天數</label><input id="s-days" type="number" min="1" max="365"></div>
+        <div class="f"><label for="s-speed">轉動時間</label>
+          <select id="s-speed"><option value="3500">快（3.5 秒）</option><option value="5200">標準（5 秒）</option><option value="8000">慢（8 秒，增加懸念）</option></select></div>
+        <div class="f"><label for="s-sound">音效</label>
+          <select id="s-sound"><option value="1">開啟</option><option value="0">關閉</option></select></div>
+      </div>
+      <div class="row">
+        <button class="btn" id="resetToday">重置今天的次數</button>
+        <button class="btn danger" id="resetAll">全部重設</button>
+      </div>
+      <p class="note">設定與紀錄只存在這個瀏覽器裡，換裝置或清除瀏覽資料後會回到預設。</p>
+    </div>
+  </section>
+</div>
+
+<div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="m-name">
+  <div class="card">
+    <div class="band" id="m-band"></div>
+    <div class="k" id="m-k">恭喜獲得</div>
+    <div class="prize-name" id="m-name"></div>
+    <div class="coupon" id="m-coupon">
+      <small>你的優惠碼</small>
+      <code id="m-code"></code>
+      <small id="m-exp"></small>
+    </div>
+    <p class="note" id="m-msg" hidden>下次一定會中！</p>
+    <div class="actions">
+      <button class="btn" id="m-copy">複製優惠碼</button>
+      <button class="btn primary" id="m-again">再轉一次</button>
+      <button class="btn" id="m-close">關閉</button>
+    </div>
+  </div>
+</div>
+<canvas id="confetti"></canvas>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(function(){
+const TAU = Math.PI*2;
+const DEFAULT_PRIZES = [
+  {label:'9折',     weight:25, color:'#2EC4B6', prefix:'OFF10',   stock:'', big:false},
+  {label:'85折',    weight:18, color:'#F6C343', prefix:'OFF15',   stock:'', big:false},
+  {label:'免運費',  weight:15, color:'#4CC9F0', prefix:'SHIP',    stock:'', big:false},
+  {label:'8折',     weight:10, color:'#FF5A4E', prefix:'OFF20',   stock:'', big:false},
+  {label:'再接再厲',weight:14, color:'#DCE3F2', prefix:'',        stock:'', big:false},
+  {label:'折$100',  weight:8,  color:'#FF9F1C', prefix:'CASH100', stock:'', big:false},
+  {label:'7折',     weight:6,  color:'#7B6CF6', prefix:'OFF30',   stock:20, big:false},
+  {label:'5折大獎', weight:2,  color:'#E63973', prefix:'HALF',    stock:3,  big:true},
+];
+const DEFAULT_SETTINGS = {title:'週年慶幸運轉盤', daily:3, days:7, speed:5200, sound:true};
+const KEY = 'discount-wheel.v1';
+const store = {
+  get(){ try{ const v = localStorage.getItem(KEY); return v ? JSON.parse(v) : null; }catch(e){ return null; } },
+  set(v){ try{ localStorage.setItem(KEY, JSON.stringify(v)); }catch(e){} }
+};
+const clone = o => JSON.parse(JSON.stringify(o));
+let state = store.get();
+if(!state || !Array.isArray(state.prizes) || !state.prizes.length){
+  state = {prizes:clone(DEFAULT_PRIZES), settings:clone(DEFAULT_SETTINGS), history:[], used:{date:'',n:0}};
+}
+state.settings = Object.assign(clone(DEFAULT_SETTINGS), state.settings||{});
+state.history = state.history||[]; state.used = state.used||{date:'',n:0};
+const save = () => store.set(state);
+const today = () => new Date().toLocaleDateString('sv');
+const usedToday = () => state.used.date===today() ? state.used.n : 0;
+
+const $ = s => document.querySelector(s);
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- availability & picking ---------- */
+const hasStock = p => p.stock==='' || p.stock==null || Number(p.stock) > 0;
+const available = p => Number(p.weight) > 0 && hasStock(p);
+function totalWeight(){ return state.prizes.reduce((s,p)=> s + (available(p)?Number(p.weight):0), 0); }
+function pick(){
+  const tw = totalWeight(); if(tw<=0) return -1;
+  let r = Math.random()*tw;
+  for(let i=0;i<state.prizes.length;i++){
+    const p = state.prizes[i]; if(!available(p)) continue;
+    r -= Number(p.weight); if(r < 0) return i;
+  }
+  return state.prizes.findIndex(available);
+}
+
+/* ---------- wheel drawing ---------- */
+const cv = $('#wheel'), ctx = cv.getContext('2d');
+let size = 0, rot = 0, phase = 0, spinning = false;
+function resize(){
+  const dpr = window.devicePixelRatio||1;
+  size = cv.clientWidth || 400;
+  cv.width = size*dpr; cv.height = size*dpr;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  draw();
+}
+function textColor(hex){
+  const h = hex.replace('#',''); if(h.length<6) return '#18204A';
+  const r=parseInt(h.slice(0,2),16), g=parseInt(h.slice(2,4),16), b=parseInt(h.slice(4,6),16);
+  return (0.299*r+0.587*g+0.114*b) > 165 ? '#18204A' : '#FFFFFF';
+}
+function draw(){
+  const n = state.prizes.length, c = size/2, R = c-2, rimW = R*0.1, r = R-rimW, a = TAU/n;
+  ctx.clearRect(0,0,size,size);
+  ctx.beginPath(); ctx.arc(c,c,R,0,TAU); ctx.fillStyle='#0C1640'; ctx.fill();
+  ctx.beginPath(); ctx.arc(c,c,R-1.5,0,TAU); ctx.strokeStyle='#F6C343'; ctx.lineWidth=3; ctx.stroke();
+  ctx.save(); ctx.translate(c,c); ctx.rotate(rot);
+  for(let i=0;i<n;i++){
+    const p = state.prizes[i], start = -Math.PI/2 + i*a, ok = available(p);
+    ctx.beginPath(); ctx.moveTo(0,0); ctx.arc(0,0,r,start,start+a); ctx.closePath();
+    ctx.fillStyle = ok ? p.color : '#5C6586'; ctx.fill();
+    ctx.strokeStyle='rgba(12,22,64,.55)'; ctx.lineWidth=2; ctx.stroke();
+    ctx.save(); ctx.rotate(start + a/2 + Math.PI/2);
+    const fg = ok ? textColor(p.color) : '#C9CFE4';
+    ctx.fillStyle = fg; ctx.textAlign='center'; ctx.textBaseline='middle';
+    const fs = Math.max(11, Math.min(r*0.12, r*0.48/Math.max(2,[...p.label].length)*1.6));
+    ctx.font = `900 ${fs}px "Noto Sans TC","Bricolage Grotesque",sans-serif`;
+    ctx.fillText(p.label||'—', 0, -r*0.7, Math.max(20, a*r*0.66));
+    if(!hasStock(p)){ ctx.font=`700 ${Math.max(10,fs*0.55)}px "Noto Sans TC",sans-serif`; ctx.fillText('已送完',0,-r*0.5); }
+    else if(p.stock!=='' && p.stock!=null){ ctx.globalAlpha=.8; ctx.font=`700 ${Math.max(10,fs*0.5)}px "Noto Sans TC",sans-serif`; ctx.fillText('剩 '+p.stock,0,-r*0.5); ctx.globalAlpha=1; }
+    ctx.restore();
+  }
+  ctx.restore();
+  // inner ring
+  ctx.beginPath(); ctx.arc(c,c,r,0,TAU); ctx.strokeStyle='#0C1640'; ctx.lineWidth=4; ctx.stroke();
+  // rim bulbs
+  const bulbs = 24;
+  for(let k=0;k<bulbs;k++){
+    const ang = k/bulbs*TAU, x = c+Math.cos(ang)*(R-rimW/2), y = c+Math.sin(ang)*(R-rimW/2);
+    const on = (k+phase)%2===0;
+    ctx.beginPath(); ctx.arc(x,y,rimW*0.22,0,TAU);
+    ctx.fillStyle = on ? '#FFE9A3' : '#6B5A2A'; ctx.fill();
+    if(on){ ctx.beginPath(); ctx.arc(x,y,rimW*0.36,0,TAU); ctx.fillStyle='rgba(255,220,120,.18)'; ctx.fill(); }
+  }
+}
+const mod = (x,m) => ((x%m)+m)%m;
+const segAt = rr => Math.floor(mod(-rr,TAU)/(TAU/state.prizes.length)) % state.prizes.length;
+
+/* ---------- audio ---------- */
+let ac = null;
+function audio(){ if(!state.settings.sound) return null; try{ ac = ac || new (window.AudioContext||window.webkitAudioContext)(); if(ac.state==='suspended') ac.resume(); }catch(e){ ac=null; } return ac; }
+function beep(freq, dur, type='square', vol=.05, when=0){
+  const a = audio(); if(!a) return;
+  const t = a.currentTime + when, o = a.createOscillator(), g = a.createGain();
+  o.type=type; o.frequency.value=freq; g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  o.connect(g).connect(a.destination); o.start(t); o.stop(t+dur+.02);
+}
+const tick = () => beep(1500,.03,'square',.03);
+function winSound(big){ const notes = big?[523,659,784,1047,1319]:[523,659,784,1047]; notes.forEach((f,i)=>beep(f,.22,'triangle',.08,i*.1)); }
+const loseSound = () => { beep(330,.25,'triangle',.07); beep(247,.35,'triangle',.07,.2); };
+
+/* ---------- spin ---------- */
+const pointer = $('#pointer');
+function canSpin(){ const d = Number(state.settings.daily); return !(d>0 && usedToday()>=d) && totalWeight()>0; }
+function spin(){
+  if(spinning) return;
+  if(totalWeight()<=0){ toast('所有獎項都送完了，請到「獎項設定」補庫存'); return; }
+  const d = Number(state.settings.daily);
+  if(d>0 && usedToday()>=d){ toast('今天的抽獎次數用完了，明天再來！'); return; }
+  const idx = pick(); if(idx<0) return;
+  audio(); closeModal();
+  spinning = true; updateControls();
+  const n = state.prizes.length, a = TAU/n;
+  const desired = -(idx+0.5)*a + (Math.random()-0.5)*a*0.7;
+  const from = rot, delta = mod(desired-from, TAU);
+  const dur = reduced ? 1200 : Number(state.settings.speed)||5200;
+  const turns = reduced ? 1 : Math.round(dur/900)+2;
+  const to = from + delta + TAU*turns;
+  const t0 = performance.now(); let last = segAt(from), lastPhase = 0;
+  function frame(now){
+    const t = Math.min(1,(now-t0)/dur), e = 1-Math.pow(1-t,4);
+    rot = from + (to-from)*e;
+    const ph = Math.floor((now-t0)/110); if(ph!==lastPhase){ phase = ph%2; lastPhase=ph; }
+    const s = segAt(rot);
+    if(s!==last){ last=s; tick(); pointer.classList.remove('bump'); void pointer.offsetWidth; pointer.classList.add('bump'); }
+    draw();
+    if(t<1) requestAnimationFrame(frame); else finish(idx);
+  }
+  requestAnimationFrame(frame);
+}
+const ALPH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const genCode = pre => pre + '-' + Array.from({length:5},()=>ALPH[Math.floor(Math.random()*ALPH.length)]).join('');
+function finish(idx){
+  spinning = false;
+  const p = state.prizes[idx];
+  if(p.stock!=='' && p.stock!=null) p.stock = Math.max(0, Number(p.stock)-1);
+  state.used = {date:today(), n:usedToday()+1};
+  const won = !!(p.prefix||'').trim();
+  const exp = new Date(Date.now() + Number(state.settings.days||7)*864e5);
+  const rec = {t:Date.now(), label:p.label, color:p.color, code: won?genCode(p.prefix.trim().toUpperCase()):'', exp: won?exp.toLocaleDateString('zh-TW'):''};
+  state.history.unshift(rec); state.history = state.history.slice(0,200);
+  save(); draw(); renderAll();
+  showModal(rec, p.big);
+  if(won){ winSound(p.big); if(p.big) confetti(220); else confetti(60); } else loseSound();
+}
+
+/* ---------- modal ---------- */
+const modal = $('#modal');
+let lastCode = '';
+function showModal(rec, big){
+  $('#m-band').style.background = rec.color;
+  $('#m-name').textContent = rec.label;
+  const won = !!rec.code;
+  $('#m-k').textContent = won ? (big?'🎉 大獎！恭喜獲得':'恭喜獲得') : '這次沒中';
+  $('#m-coupon').hidden = !won; $('#m-copy').hidden = !won; $('#m-msg').hidden = won;
+  $('#m-code').textContent = rec.code; $('#m-exp').textContent = won ? `有效期限至 ${rec.exp}` : '';
+  lastCode = rec.code;
+  $('#m-again').disabled = !canSpin();
+  $('#m-again').textContent = canSpin() ? '再轉一次' : '今日次數已用完';
+  modal.hidden = false; (won?$('#m-copy'):$('#m-close')).focus();
+}
+function closeModal(){ modal.hidden = true; }
+$('#m-close').onclick = closeModal;
+$('#m-again').onclick = () => { closeModal(); spin(); };
+$('#m-copy').onclick = () => copy(lastCode, '已複製優惠碼 '+lastCode);
+modal.addEventListener('click', e => { if(e.target===modal) closeModal(); });
+
+/* ---------- helpers ---------- */
+let toastT;
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>t.hidden=true,2200); }
+function copy(text, ok){
+  const fallback = () => { const ta=document.createElement('textarea'); ta.value=text; document.body.appendChild(ta); ta.select(); try{ document.execCommand('copy'); toast(ok); }catch(e){ toast('無法自動複製，請手動選取'); } ta.remove(); };
+  if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(text).then(()=>toast(ok), fallback); } else fallback();
+}
+function armed(btn, label, action){
+  btn.addEventListener('click', () => {
+    if(btn.classList.contains('armed')){ btn.classList.remove('armed'); btn.textContent=label; action(); return; }
+    btn.classList.add('armed'); btn.textContent='再按一次確認';
+    setTimeout(()=>{ btn.classList.remove('armed'); btn.textContent=label; }, 3000);
+  });
+}
+const esc = s => String(s).replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+
+/* ---------- render ---------- */
+function updateControls(){
+  const d = Number(state.settings.daily), u = usedToday(), ok = canSpin() && !spinning;
+  $('#hub').disabled = !ok; $('#spinBtn').disabled = !ok;
+  $('#spinBtn').textContent = spinning ? '轉動中…' : (d>0 && u>=d ? '今日次數已用完' : (totalWeight()<=0 ? '獎項已全部送完' : '開始抽獎'));
+  const ch = $('#chances');
+  if(d>0){
+    ch.innerHTML = `<span>今日剩餘 <b style="color:var(--gold)">${Math.max(0,d-u)}</b> / ${d} 次</span><span class="tokens">${Array.from({length:Math.min(d,12)},(_,i)=>`<i class="tok${i<u?' used':''}"></i>`).join('')}</span>`;
+  } else ch.innerHTML = `<span>不限次數 · 今天已抽 ${u} 次</span>`;
+}
+function renderRecords(){
+  const h = state.history, wins = h.filter(r=>r.code).length;
+  const todayN = h.filter(r=>new Date(r.t).toLocaleDateString('sv')===today()).length;
+  $('#summary').innerHTML = `
+    <div class="sum"><b>${h.length}</b><span>總抽獎次數</span></div>
+    <div class="sum"><b>${todayN}</b><span>今天</span></div>
+    <div class="sum"><b>${h.length?Math.round(wins/h.length*100):0}%</b><span>實際中獎率</span></div>`;
+  const counts = {}; h.forEach(r=>counts[r.label]=(counts[r.label]||0)+1);
+  const max = Math.max(1,...Object.values(counts));
+  $('#stats').innerHTML = state.prizes.map(p=>{ const n=counts[p.label]||0;
+    return `<div class="stat"><span>${esc(p.label)}</span><span class="bar"><i style="width:${n/max*100}%;background:${p.color}"></i></span><span class="n">${n}</span></div>`; }).join('');
+  $('#hist').innerHTML = h.length ? h.slice(0,60).map(r=>{
+    const d = new Date(r.t);
+    const when = d.toLocaleDateString('zh-TW',{month:'numeric',day:'numeric'})+' '+d.toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',hour12:false});
+    return `<li><span class="dot" style="background:${r.color}"></span><span><b>${esc(r.label)}</b><br><span class="meta">${when}${r.exp?' · 至 '+r.exp:''}</span></span>${r.code?`<button class="code" data-code="${esc(r.code)}" title="點擊複製">${esc(r.code)}</button>`:'<span class="meta">—</span>'}</li>`;
+  }).join('') : '<li style="display:block"><div class="empty" style="border:0">還沒有紀錄，轉一次試試看！</div></li>';
+}
+function pctText(i){ const tw = totalWeight(), p = state.prizes[i]; return available(p)&&tw>0 ? (Number(p.weight)/tw*100).toFixed(1)+'%' : '0%'; }
+function renderPrizes(){
+  $('#prizes').innerHTML = state.prizes.map((p,i)=>`
+    <div class="prize" data-i="${i}">
+      <div class="f"><label for="pc${i}">顏色</label><input type="color" id="pc${i}" data-k="color" value="${p.color}"></div>
+      <div class="f"><label for="pl${i}">獎項名稱</label><input id="pl${i}" data-k="label" value="${esc(p.label)}" maxlength="8"></div>
+      <div class="f"><label for="pw${i}">權重</label><input id="pw${i}" data-k="weight" type="number" min="0" step="1" value="${p.weight}"></div>
+      <div class="f"><label for="ps${i}">庫存</label><input id="ps${i}" data-k="stock" type="number" min="0" placeholder="不限" value="${p.stock??''}"></div>
+      <div class="f f-prefix"><label for="pp${i}">優惠碼前綴</label><input id="pp${i}" data-k="prefix" value="${esc(p.prefix||'')}" placeholder="無獎品" maxlength="10"></div>
+      <div class="p-actions">
+        <label class="chk"><input type="checkbox" id="pb${i}" data-k="big" ${p.big?'checked':''}>大獎</label>
+        <span class="pct" data-pct="${i}">${pctText(i)}</span>
+        <button class="icon-btn" data-del="${i}" aria-label="刪除 ${esc(p.label)}" title="刪除">✕</button>
+      </div>
+    </div>`).join('');
+}
+function refreshPcts(){ document.querySelectorAll('[data-pct]').forEach(el=> el.textContent = pctText(Number(el.dataset.pct))); }
+function renderSettings(){
+  const s = state.settings;
+  $('#s-title').value = s.title; $('#s-daily').value = s.daily; $('#s-days').value = s.days;
+  $('#s-speed').value = String(s.speed); $('#s-sound').value = s.sound?'1':'0';
+}
+function renderAll(){ $('#title').textContent = state.settings.title; renderRecords(); updateControls(); refreshPcts(); }
+
+/* ---------- prize editor events ---------- */
+$('#prizes').addEventListener('input', e => {
+  const k = e.target.dataset.k; if(!k) return;
+  const i = Number(e.target.closest('.prize').dataset.i), p = state.prizes[i];
+  if(k==='weight') p.weight = Math.max(0, Number(e.target.value)||0);
+  else if(k==='stock') p.stock = e.target.value==='' ? '' : Math.max(0, Math.floor(Number(e.target.value)||0));
+  else if(k==='big') p.big = e.target.checked;
+  else p[k] = e.target.value;
+  save(); draw(); renderAll();
+});
+$('#prizes').addEventListener('click', e => {
+  const b = e.target.closest('[data-del]'); if(!b) return;
+  if(state.prizes.length<=2){ toast('至少要保留 2 個獎項'); return; }
+  state.prizes.splice(Number(b.dataset.del),1); save(); renderPrizes(); draw(); renderAll();
+});
+const PALETTE = ['#2EC4B6','#F6C343','#FF5A4E','#4CC9F0','#7B6CF6','#FF9F1C','#E63973','#9BE564','#FF8FB1'];
+$('#addPrize').onclick = () => {
+  if(state.prizes.length>=16){ toast('最多 16 個獎項'); return; }
+  state.prizes.push({label:'新獎項', weight:5, color:PALETTE[state.prizes.length%PALETTE.length], prefix:'NEW', stock:'', big:false});
+  save(); renderPrizes(); draw(); renderAll();
+  const inp = document.querySelector(`#pl${state.prizes.length-1}`); if(inp){ inp.focus(); inp.select(); }
+};
+armed($('#resetPrizes'), '還原預設獎項', () => { state.prizes = clone(DEFAULT_PRIZES); save(); renderPrizes(); draw(); renderAll(); toast('已還原預設獎項'); });
+
+/* ---------- settings events ---------- */
+$('#s-title').oninput = e => { state.settings.title = e.target.value || '幸運轉盤'; save(); renderAll(); };
+$('#s-daily').oninput = e => { state.settings.daily = Math.max(0, Math.floor(Number(e.target.value)||0)); save(); renderAll(); };
+$('#s-days').oninput = e => { state.settings.days = Math.max(1, Math.floor(Number(e.target.value)||7)); save(); };
+$('#s-speed').onchange = e => { state.settings.speed = Number(e.target.value); save(); };
+$('#s-sound').onchange = e => { state.settings.sound = e.target.value==='1'; save(); };
+$('#resetToday').onclick = () => { state.used = {date:today(), n:0}; save(); renderAll(); toast('已重置今天的抽獎次數'); };
+armed($('#resetAll'), '全部重設', () => {
+  state = {prizes:clone(DEFAULT_PRIZES), settings:clone(DEFAULT_SETTINGS), history:[], used:{date:'',n:0}};
+  save(); renderPrizes(); renderSettings(); draw(); renderAll(); toast('已全部重設');
+});
+
+/* ---------- records events ---------- */
+$('#hist').addEventListener('click', e => { const b = e.target.closest('[data-code]'); if(b) copy(b.dataset.code, '已複製 '+b.dataset.code); });
+armed($('#clearHist'), '清除紀錄', () => { state.history = []; save(); renderAll(); toast('紀錄已清除'); });
+$('#exportBtn').onclick = () => {
+  if(!state.history.length){ toast('目前沒有紀錄'); return; }
+  const rows = [['時間','獎項','優惠碼','有效期限']].concat(state.history.map(r=>[new Date(r.t).toLocaleString('zh-TW',{hour12:false}), r.label, r.code, r.exp]));
+  copy(rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n'), `已複製 ${state.history.length} 筆紀錄，可貼到試算表`);
+};
+
+/* ---------- tabs ---------- */
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
+  document.querySelectorAll('.tab').forEach(x => x.setAttribute('aria-selected', x===t ? 'true':'false'));
+  document.querySelectorAll('.pane').forEach(p => p.hidden = p.dataset.pane !== t.dataset.tab);
+}));
+
+/* ---------- confetti ---------- */
+const cc = $('#confetti'), cx = cc.getContext('2d'); let parts = [], confRaf = 0;
+function confetti(count){
+  if(reduced) return;
+  const dpr = window.devicePixelRatio||1; cc.width = innerWidth*dpr; cc.height = innerHeight*dpr; cx.setTransform(dpr,0,0,dpr,0,0);
+  const cols = ['#F6C343','#FF5A4E','#2EC4B6','#4CC9F0','#7B6CF6','#FF8FB1','#FFFFFF'];
+  for(let i=0;i<count;i++) parts.push({x:innerWidth/2+(Math.random()-.5)*120, y:innerHeight*0.4, vx:(Math.random()-.5)*16, vy:-Math.random()*16-4, s:Math.random()*7+4, r:Math.random()*TAU, vr:(Math.random()-.5)*.3, c:cols[i%cols.length], life:0});
+  if(!confRaf) confRaf = requestAnimationFrame(stepConf);
+}
+function stepConf(){
+  cx.clearRect(0,0,innerWidth,innerHeight);
+  parts.forEach(p=>{ p.vy+=.42; p.vx*=.99; p.x+=p.vx; p.y+=p.vy; p.r+=p.vr; p.life++;
+    cx.save(); cx.translate(p.x,p.y); cx.rotate(p.r); cx.fillStyle=p.c; cx.fillRect(-p.s/2,-p.s/4,p.s,p.s/2); cx.restore(); });
+  parts = parts.filter(p=>p.y<innerHeight+40 && p.life<400);
+  confRaf = parts.length ? requestAnimationFrame(stepConf) : (cx.clearRect(0,0,innerWidth,innerHeight), 0);
+}
+
+/* ---------- wire up ---------- */
+$('#hub').onclick = spin; $('#spinBtn').onclick = spin;
+document.addEventListener('keydown', e => {
+  if(e.key==='Escape' && !modal.hidden){ closeModal(); return; }
+  if(e.code==='Space' && !/INPUT|SELECT|TEXTAREA|BUTTON/.test(document.activeElement.tagName)){ e.preventDefault(); if(modal.hidden) spin(); }
+});
+if(!reduced) setInterval(()=>{ if(!spinning){ phase = 1-phase; draw(); } }, 650);
+window.addEventListener('resize', resize);
+if(document.fonts && document.fonts.ready) document.fonts.ready.then(draw);
+renderPrizes(); renderSettings(); renderAll(); resize();
+})();
+</script>
+
+</body></html>
